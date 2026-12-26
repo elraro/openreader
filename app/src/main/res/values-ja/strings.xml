@@ -1,6 +1,6 @@
 <resources>
-    <string name="empty_hint">Word、Excel、PowerPoint のドキュメント（.docx .xlsx .pptx .doc .xls .ppt）を開きます。</string>
-    <string name="error_unsupported">非対応のファイルです。対応形式: .docx, .xlsx, .pptx, .doc, .xls, .ppt。</string>
+    <string name="empty_hint">PDF、Word、Excel、PowerPoint のドキュメント（.pdf .docx .xlsx .pptx .doc .xls .ppt）を開きます。</string>
+    <string name="error_unsupported">非対応のファイルです。対応形式: .pdf, .docx, .xlsx, .pptx, .doc, .xls, .ppt。</string>
     <string name="error_read">ドキュメントを読み込めません: %1$s</string>
     <string name="error_encrypted">このドキュメントはパスワードで保護されているため開けません。</string>
     <string name="error_too_large">このドキュメントは大きすぎる、または複雑すぎるため、この端末では開けません。</string>
@@ -15,7 +15,7 @@
     <string name="language">言語</string>
     <string name="language_system">システムのデフォルト</string>
     <string name="about">このアプリについて</string>
-    <string name="about_text">Word、Excel、PowerPoint ドキュメント用の無料のオープンソースリーダーです。</string>
+    <string name="about_text">PDF、Word、Excel、PowerPoint ドキュメント用の無料のオープンソースリーダーです。</string>
     <string name="source_code">GitHub のソースコード</string>
     <string name="donate">PayPal で寄付</string>
     <string name="pages_count">%1$d ページ</string>

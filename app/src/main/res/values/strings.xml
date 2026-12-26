@@ -1,7 +1,7 @@
 <resources>
     <string name="app_name">OpenReader</string>
-    <string name="empty_hint">Open a Word, Excel or PowerPoint document (.docx .xlsx .pptx .doc .xls .ppt).</string>
-    <string name="error_unsupported">Unsupported file. Supported: .docx, .xlsx, .pptx, .doc, .xls and .ppt.</string>
+    <string name="empty_hint">Open a PDF, Word, Excel or PowerPoint document (.pdf .docx .xlsx .pptx .doc .xls .ppt).</string>
+    <string name="error_unsupported">Unsupported file. Supported: .pdf, .docx, .xlsx, .pptx, .doc, .xls and .ppt.</string>
     <string name="error_read">Could not read document: %1$s</string>
     <string name="error_encrypted">This document is password-protected and cannot be opened.</string>
     <string name="error_too_large">This document is too large or too complex to open on this device.</string>
@@ -16,7 +16,7 @@
     <string name="language">Language</string>
     <string name="language_system">System default</string>
     <string name="about">About</string>
-    <string name="about_text">Free and open-source reader for Word, Excel and PowerPoint documents.</string>
+    <string name="about_text">Free and open-source reader for PDF, Word, Excel and PowerPoint documents.</string>
     <string name="source_code">Source code on GitHub</string>
     <string name="donate">Donate via PayPal</string>
     <string name="pages_count">%1$d pages</string>
