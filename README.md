@@ -1,12 +1,13 @@
 # OpenReader
 
-Android app that opens Microsoft Office documents — `.docx`, `.xlsx`, `.pptx` and the legacy `.doc`, `.xls`, `.ppt` — with no third-party libraries (no Apache POI).
+Android app that opens PDF files and Microsoft Office documents — `.pdf`, `.docx`, `.xlsx`, `.pptx` and the legacy `.doc`, `.xls`, `.ppt` — with no third-party libraries (no Apache POI).
 
-- **Viewer**: each file is parsed from its OOXML package (own lightweight parser) into HTML and shown in a WebView (JavaScript disabled) with pinch-zoom. Pages and slides keep their real size and break where the document does, to stay close to the original.
+- **Viewer**: each Office file is parsed from its OOXML package (own lightweight parser) into HTML and shown in a WebView (JavaScript disabled) with pinch-zoom. Pages and slides keep their real size and break where the document does, to stay close to the original.
   - Word: styles (with inheritance), theme fonts, numbering, tables (borders, shading, merges, table styles), headers/footers, footnotes, images, text boxes, hyperlinks, page size and margins.
   - Excel: every sheet with cell styles (fonts, fills, borders, alignment), number/date/percent/currency formats, column widths, merged cells, hidden rows/columns.
   - PowerPoint: slide/layout/master inheritance, theme colours and fonts, placeholders, bullets, shapes, pictures with cropping, tables, groups, speaker notes.
   - Fonts: Calibri, Cambria, Arial, Times New Roman and Courier New are replaced by bundled metric-compatible fonts (Carlito, Caladea, Liberation; SIL OFL) so line breaks match.
+- **PDF**: pages are drawn by Android's own `PdfRenderer` in a native view with pinch and double-tap zoom (redrawn at the exact zoom, so text stays sharp), a handle to move through long documents, page number, and dark mode for documents (pictures are inverted too). *Export PDF* sends the file to the system print dialog; Android rescales pages to the chosen paper size and can crop the edge of rotated pages, so the result isn't an exact copy. Text selection, search, links and password-protected PDFs aren't supported.
 - **Export to PDF**: toolbar action opens the system print dialog; choose *Save as PDF*.
   - Charts (bar/column, line, area, pie/doughnut, scatter, radar, stock, plus waterfall, funnel, treemap, sunburst, box & whisker and histogram) in Word, Excel and PowerPoint, drawn as SVG from the chart data; SmartArt via its cached drawing; EMF/WMF images converted to SVG; tracked changes shown as insertions/deletions; spreadsheet formulas without a stored result are calculated (common functions).
 - **Settings** (overflow menu): light/dark/system theme, dark mode for documents, language (follows the device language by default; English, Spanish, Catalan, French, German, Italian, Portuguese, Russian, Chinese, Japanese), link to the source repository and a donation link (paypal.me/elraro).

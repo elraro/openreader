@@ -30,6 +30,8 @@ import java.util.concurrent.Executors
 
 class MainActivity : Activity() {
     private lateinit var web: WebView
+    private lateinit var pdf: PdfView
+    private var shownPdf: PdfDocument? = null
     private lateinit var empty: LinearLayout
     private lateinit var spinner: ProgressBar
     private var docTitle = ""
@@ -52,6 +54,7 @@ class MainActivity : Activity() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         currentUri?.let { outState.putString("uri", it.toString()) }
+        if (shownPdf != null) outState.putDouble("pdfPosition", pdf.position())
     }
 
     @Suppress("DEPRECATION")
@@ -98,6 +101,7 @@ class MainActivity : Activity() {
                 }
 
                 override fun onPageFinished(view: WebView, url: String?) {
+                    if (shownPdf != null) return // the blank page loaded when a PDF replaces a document
                     pageLoaded = true
                     spinner.visibility = View.GONE
                     invalidateOptionsMenu()
@@ -106,12 +110,20 @@ class MainActivity : Activity() {
             webChromeClient = object : android.webkit.WebChromeClient() {
                 override fun onReceivedTitle(view: WebView, t: String?) {
                     // the pagination script reports how many pages the document came to
-                    if (t != null && t.startsWith("pages:")) actionBar?.subtitle = getString(R.string.pages_count, t.removePrefix("pages:").toIntOrNull() ?: 0)
+                    if (shownPdf == null && t != null && t.startsWith("pages:")) actionBar?.subtitle = getString(R.string.pages_count, t.removePrefix("pages:").toIntOrNull() ?: 0)
                 }
             }
             visibility = View.GONE
         }
         root.addView(web, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+
+        pdf = PdfView(this).apply {
+            dark = Prefs.isDark(context) && Prefs.darkDocuments(context)
+            setBackgroundColor(if (dark) 0xFF303030.toInt() else if (Prefs.isDark(context)) 0xFF121212.toInt() else 0xFFE0E0E0.toInt())
+            onPage = { page, count -> actionBar?.subtitle = "$page / $count" }
+            visibility = View.GONE
+        }
+        root.addView(pdf, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
 
         empty = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -134,7 +146,7 @@ class MainActivity : Activity() {
         setContentView(root)
 
         val uri = savedInstanceState?.getString("uri")?.let { Uri.parse(it) } ?: incomingUri(intent)
-        if (uri != null) openUri(uri)
+        if (uri != null) openUri(uri, savedInstanceState?.getDouble("pdfPosition") ?: 0.0)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -170,7 +182,7 @@ class MainActivity : Activity() {
         val i = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
             type = "*/*"
-            putExtra(Intent.EXTRA_MIME_TYPES, arrayOf(MIME_DOCX, MIME_XLSX, MIME_PPTX, MIME_DOC, MIME_XLS, MIME_PPT))
+            putExtra(Intent.EXTRA_MIME_TYPES, arrayOf(MIME_PDF, MIME_DOCX, MIME_XLSX, MIME_PPTX, MIME_DOC, MIME_XLS, MIME_PPT))
         }
         startActivityForResult(i, REQ_OPEN)
     }
@@ -181,15 +193,23 @@ class MainActivity : Activity() {
         if (requestCode == REQ_OPEN && resultCode == RESULT_OK) data?.data?.let { openUri(it) }
     }
 
-    private fun openUri(uri: Uri) {
+    /** What a file turns into: a web page, or a PDF drawn natively. */
+    private sealed interface Content {
+        class Html(val html: String) : Content
+        class Pdf(val document: PdfDocument) : Content
+    }
+
+    private fun openUri(uri: Uri, pdfPosition: Double = 0.0) {
+        val previousUri = currentUri
         currentUri = uri
+        val wasLoaded = pageLoaded
         pageLoaded = false
         invalidateOptionsMenu()
         spinner.visibility = View.VISIBLE
         val name = displayName(uri)
         worker.execute {
             val result = try {
-                Result.success(convert(uri, name))
+                Result.success(load(uri, name))
             } catch (e: Exception) {
                 Result.failure(e)
             } catch (e: OutOfMemoryError) {
@@ -198,21 +218,49 @@ class MainActivity : Activity() {
                 Result.failure(UnsupportedFormat(getString(R.string.error_too_large)))
             }
             runOnUiThread {
-                result.onSuccess { html ->
+                if (isDestroyed) {
+                    (result.getOrNull() as? Content.Pdf)?.document?.close()
+                    return@runOnUiThread
+                }
+                result.onSuccess { content ->
                     docTitle = name
                     actionBar?.subtitle = null
                     title = name
                     empty.visibility = View.GONE
+                    if (content is Content.Pdf) {
+                        showPdf(content.document, pdfPosition)
+                        return@onSuccess
+                    }
+                    val html = (content as Content.Html).html
+                    shownPdf = null
+                    pdf.release()
+                    pdf.visibility = View.GONE
                     web.visibility = View.VISIBLE
                     pageSizePt = Regex("name=\"or-page-pt\" content=\"([0-9.]+)x([0-9.]+)\"").find(html)?.let { it.groupValues[1].toDouble() to it.groupValues[2].toDouble() }
                     web.loadDataWithBaseURL(Fonts.BASE_URL, darken(html), "text/html", "utf-8", null)
                 }.onFailure { e ->
                     spinner.visibility = View.GONE
+                    // the previous document, if any, is still on screen
+                    pageLoaded = wasLoaded
+                    if (currentUri == uri) currentUri = previousUri
+                    invalidateOptionsMenu()
                     val msg = if (e is UnsupportedFormat) e.message else getString(R.string.error_read, e.message ?: e.javaClass.simpleName)
                     Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
                 }
             }
         }
+    }
+
+    private fun showPdf(document: PdfDocument, position: Double) {
+        shownPdf = document
+        web.visibility = View.GONE
+        web.loadUrl("about:blank")
+        pdf.visibility = View.VISIBLE
+        pdf.show(document, position)
+        pageSizePt = document.sizes[0].let { (w, h) -> w.toDouble() to h.toDouble() }
+        pageLoaded = true
+        spinner.visibility = View.GONE
+        invalidateOptionsMenu()
     }
 
     /** Dark mode for documents: invert the page and turn pictures back, never for printing. */
@@ -224,12 +272,28 @@ class MainActivity : Activity() {
 
     private class UnsupportedFormat(msg: String) : Exception(msg)
 
-    private fun convert(uri: Uri, name: String): String {
-        val tmp = File(cacheDir, "current.ooxml")
-        contentResolver.openInputStream(uri)?.use { input -> tmp.outputStream().use { input.copyTo(it) } }
-            ?: throw IllegalStateException("Cannot open file")
-        val head = ByteArray(8)
-        tmp.inputStream().use { it.read(head) }
+    private fun load(uri: Uri, name: String): Content {
+        val tmp = File.createTempFile("open", null, cacheDir)
+        try {
+            contentResolver.openInputStream(uri)?.use { input -> tmp.outputStream().use { input.copyTo(it) } }
+                ?: throw IllegalStateException("Cannot open file")
+            val head = ByteArray(PdfDocument.HEADER_BYTES)
+            java.io.DataInputStream(tmp.inputStream()).use { try { it.readFully(head) } catch (_: java.io.EOFException) {} }
+            val zip = head[0] == 'P'.code.toByte() && head[1] == 'K'.code.toByte()
+            if (!zip && !Cfb.hasMagic(head) && PdfDocument.hasMagic(head)) return Content.Pdf(openPdf(tmp))
+            return Content.Html(convert(tmp, head, name))
+        } finally {
+            tmp.delete() // an open PDF keeps reading through its descriptor
+        }
+    }
+
+    private fun openPdf(file: File): PdfDocument = try {
+        PdfDocument(file)
+    } catch (e: SecurityException) { // needs a password
+        throw UnsupportedFormat(getString(R.string.error_encrypted))
+    }
+
+    private fun convert(tmp: File, head: ByteArray, name: String): String {
         if (Cfb.hasMagic(head)) return convertLegacy(tmp, name)
         val pkg = try {
             OoxmlPackage(tmp)
@@ -276,10 +340,12 @@ class MainActivity : Activity() {
                 setMinMargins(PrintAttributes.Margins.NO_MARGINS)
             }
         }.build()
-        pm.print(jobName, web.createPrintDocumentAdapter(jobName), attrs)
+        val adapter = shownPdf?.let { PdfPrintAdapter(it.dupSource(), jobName, it.sizes.size) } ?: web.createPrintDocumentAdapter(jobName)
+        pm.print(jobName, adapter, attrs)
     }
 
     override fun onDestroy() {
+        pdf.destroy()
         worker.shutdown()
         super.onDestroy()
     }
@@ -290,6 +356,7 @@ class MainActivity : Activity() {
         private const val MENU_PDF = 2
         private const val MENU_SETTINGS = 3
         private const val REQ_SETTINGS = 2
+        private const val MIME_PDF = "application/pdf"
         private const val MIME_DOC = "application/msword"
         private const val MIME_XLS = "application/vnd.ms-excel"
         private const val MIME_PPT = "application/vnd.ms-powerpoint"
